@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinition, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type Setting, type SettingDefinition, type SettingDefinitionItem } from 'obsidian';
+import { proNoticeKind, renderProValueCard, sponsorsSettingItems } from './license/github-obsidian';
 import { DEFAULT_SETTINGS, describeBase, effectiveFor, normalizeSettings } from './config';
 import { PRO_UI, isPro } from './pro';
 import type BasesNoteTemplatesPlugin from './main';
@@ -28,6 +28,14 @@ export class BasesNoteTemplatesSettingTab extends PluginSettingTab {
 			return { name: path, desc: cfg ? `${describeBase(cfg)}${note}` : '' };
 		});
 		return [
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, { pluginId: 'bases-note-templates', surface: 'settings', detail: PRO_UI.proSummary });
+				},
+			},
 			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{
 				name: 'Use templates with the New button',

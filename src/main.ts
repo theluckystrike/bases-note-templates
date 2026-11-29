@@ -171,6 +171,32 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 				return true;
 			},
 		});
+		this.addCommand({
+			id: 'set-view-template',
+			name: 'Set template for the current view',
+			checkCallback: (checking) => {
+				const ctx = this.activeBase();
+				if (!ctx) return false;
+				if (!checking) {
+					if (!isPro()) {
+						proNotice('A template for each view is a pro feature.', 'view-template');
+						return true;
+					}
+					void this.openSetup(ctx);
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'run-templater-note',
+			name: 'Run Templater on the current note',
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file || file.extension !== 'md') return false;
+				if (!checking) void this.runTemplaterOnNote(file);
+				return true;
+			},
+		});
 	}
 
 	async loadSettings(): Promise<void> {
@@ -451,10 +477,46 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 		return norm(file.parent?.path ?? '') === norm(folder);
 	}
 
+	/** Pro: sets or clears the template for one named view of a base. */
+	async setViewTemplate(ctx: BaseContext, templatePath: string): Promise<boolean> {
+		if (!isPro()) {
+			proNotice('A template for each view is a pro feature.', 'view-template');
+			return false;
+		}
+		const view = ctx.view.trim();
+		if (!view) return false;
+		const existing = this.settings.bases[ctx.file.path] ?? { ...DEFAULT_BASE, views: {} };
+		const views = { ...existing.views };
+		const clean = templatePath.trim();
+		if (clean) views[view] = clean;
+		else delete views[view];
+		await this.saveBase(ctx.file.path, { ...existing, views });
+		return true;
+	}
+
+	/** Pro: runs Templater on an existing Markdown note. */
+	async runTemplaterOnNote(file: TFile): Promise<boolean> {
+		if (!isPro()) {
+			proNotice('Templater on notes is a pro feature.', 'templater');
+			return false;
+		}
+		const result = await runTemplater(this.app, file);
+		if (result === 'missing') {
+			new Notice('Templater tags are left in the note because the Templater plugin is not on.');
+			return false;
+		}
+		if (result === 'no-tags') {
+			new Notice('No Templater tags found in this note.');
+			return false;
+		}
+		new Notice(`Templater ran on ${file.basename}.`);
+		return true;
+	}
+
 	/** Pro: a copy of a note (a row of a base) in the same folder, opened in a new tab. */
 	async duplicate(file: TFile): Promise<TFile | null> {
 		if (!isPro()) {
-			proNotice('This is a pro feature.');
+			proNotice('This is a pro feature.', 'duplicate');
 			return null;
 		}
 		const text = await this.app.vault.read(file);
