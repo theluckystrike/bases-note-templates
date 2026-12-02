@@ -162,13 +162,16 @@ Yes. Open the setup of the base and add the name and the value under "Extra prop
 
 Yes. When you press New in an embed of a base file, the plugin uses the setup of that base file, with the same free and Pro rules. A `base` code block is not supported, because it has no base file. Its New button works as it does without the plugin.
 
-### What if another plugin makes an empty note while a base is open?
+## NoteMods Pro
 
-The plugin changes a new note only when it is empty and sits in the folder where the New button of that base puts notes. Other notes are left alone.
+One sponsorship unlocks Pro in this plugin and across the full NoteMods collection. Lock in the $15 lifetime tier on [GitHub Sponsors](https://github.com/sponsors/theluckystrike) before December 31, when the lifetime price moves from $15 to $29.
 
-### Are formulas in filters supported?
+| Plan | Price | Included |
+| --- | --- | --- |
+| Free | $0 | Core features with no account required |
+| NoteMods Pro | $5 monthly or $15 lifetime through Dec 31 ($29 after) | All Pro features in this plugin and every NoteMods plugin |
 
-Filters that compare with a formula or with `this` are skipped when the command makes a note. The New button of the app still writes them.
+Explore the [NoteMods starter vault](https://notemods.com/starter-vault/) or use the [quick install guide](https://notemods.com/install-now/) to get set up in minutes.
 
 ## Payment, account and network
 
