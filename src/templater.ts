@@ -24,9 +24,21 @@ export function templaterOverwrite(app: App): Overwrite | null {
 
 /** Runs Templater on file if tags are left after Templater's own trigger had its chance. */
 export async function runTemplater(app: App, file: TFile, waitMs = OWN_TRIGGER_MS): Promise<TemplaterResult> {
-	if (!TAG.test(await app.vault.read(file))) return 'no-tags';
-	await new Promise((r) => window.setTimeout(r, waitMs));
-	if (!TAG.test(await app.vault.read(file))) return 'done';
+	let text: string;
+	try {
+		text = await app.vault.read(file);
+	} catch {
+		return 'no-tags';
+	}
+	if (!TAG.test(text)) return 'no-tags';
+	const delay = Number.isFinite(waitMs) && waitMs > 0 ? waitMs : 0;
+	await new Promise((r) => window.setTimeout(r, delay));
+	try {
+		text = await app.vault.read(file);
+	} catch {
+		return 'done';
+	}
+	if (!TAG.test(text)) return 'done';
 	const overwrite = templaterOverwrite(app);
 	if (!overwrite) return 'missing';
 	await overwrite(file, false);

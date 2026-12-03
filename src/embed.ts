@@ -59,7 +59,7 @@ export class OneShot<T> {
 	take(now: number): T | null {
 		const item = this.item;
 		this.item = null;
-		if (!item || now < item.time || now - item.time > this.ttl) return null;
+		if (!item || !Number.isFinite(now) || !Number.isFinite(item.time) || !Number.isFinite(this.ttl) || now < item.time || now - item.time > this.ttl) return null;
 		return item.value;
 	}
 

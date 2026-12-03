@@ -46,6 +46,14 @@ describe('filter parts', () => {
 		expect(filtersToProperties('code.startsWith("AB")', undefined).properties).toEqual({ code: 'AB' });
 		expect(filtersToProperties('code.startsWith("AB")', undefined, [], { types: { code: 'multitext' } }).properties).toEqual({ code: ['AB'] });
 	});
+
+	it('handles unmatched brackets, overflowing numbers, invalid dates and deep list nesting', () => {
+		expect(splitArgs('a), b')).toEqual(['a)', 'b']);
+		expect(parseValue('9'.repeat(320))).toBeUndefined();
+		expect(parseValue('today()', new Date('invalid'))).toBeUndefined();
+		expect(parseValue('now()', new Date('invalid'))).toBeUndefined();
+		expect(parseSubject('list('.repeat(12) + 'x' + ')'.repeat(12))).toBeNull();
+	});
 });
 
 describe('template text', () => {

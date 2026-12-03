@@ -47,6 +47,7 @@ function token(d: Date, t: string): string {
 
 /** Formats a date with the common moment.js tokens (YYYY MM DD HH mm ss, names in English, [literal] text). */
 export function formatDate(d: Date, format: string): string {
+	if (!Number.isFinite(d.getTime())) return '';
 	return format.replace(TOKENS, (m: string, lit: string | undefined) => (lit !== undefined ? lit : token(d, m)));
 }
 
@@ -64,6 +65,7 @@ export interface VarContext {
 /** Plain text of a property value for names and text: links lose their brackets, lists are joined with ", ". */
 export function plainValue(v: PropValue | undefined): string {
 	if (v === null || v === undefined) return '';
+	if (typeof v === 'number' && !Number.isFinite(v)) return '';
 	if (Array.isArray(v)) return v.map(plainValue).filter(Boolean).join(', ');
 	if (typeof v === 'object') return '';
 	const s = String(v);
@@ -102,13 +104,17 @@ export function splitFrontmatter(text: string): { yaml: string | null; body: str
 
 const isBlank = (v: PropValue | undefined) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
+const isSafeKey = (k: string): boolean => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+
 /**
  * Template properties first, then the note's own values on top. A blank value in the note (the app adds an
  * empty property for each column of the view) does not hide a template value. tags lists are joined.
  */
 export function mergeProperties(template: Props, current: Props): Props {
-	const out: Props = { ...template };
+	const out: Props = {};
+	for (const [key, value] of Object.entries(template)) if (isSafeKey(key)) out[key] = value;
 	for (const [key, value] of Object.entries(current)) {
+		if (!isSafeKey(key)) continue;
 		const base = out[key];
 		if (key === 'tags' && Array.isArray(base) && Array.isArray(value)) out[key] = [...new Set([...base, ...value])];
 		else if (!isBlank(value) || !hasOwn(out, key)) out[key] = value;
@@ -137,8 +143,9 @@ export function makeFileName(pattern: string, ctx: VarContext): string {
 export function uniquePath(folder: string, name: string, exists: (path: string) => boolean): string {
 	const dir = folder.replace(/^\/+|\/+$/g, '');
 	const prefix = dir ? `${dir}/` : '';
-	let path = `${prefix}${name}.md`;
-	for (let n = 1; exists(path) && n < 10_000; n++) path = `${prefix}${name} ${n}.md`;
+	const safeName = name.trim() || 'Untitled';
+	let path = `${prefix}${safeName}.md`;
+	for (let n = 1; exists(path) && n < 10_000; n++) path = `${prefix}${safeName} ${n}.md`;
 	return path;
 }
 
@@ -174,7 +181,8 @@ export interface Plan {
  * linkText: how link("path") targets are written; the plugin passes the app's shortest link text.
  */
 export function planNewNote(input: PlanInput, templateProps: Props = {}, linkText?: LinkText): Plan {
-	const now = new Date(input.now);
+	const parsedNow = new Date(input.now);
+	const now = Number.isFinite(parsedNow.getTime()) ? parsedNow : new Date();
 	const opts: FilterOptions = { now, types: input.types, linkText };
 	const filters = filtersToProperties(input.baseFilters, input.viewFilters, input.order ?? [], opts);
 	const ctx: VarContext = {
@@ -201,7 +209,7 @@ export function planNewNote(input: PlanInput, templateProps: Props = {}, linkTex
 export function renderExtra(extra: Record<string, string> | undefined, ctx: VarContext): Props {
 	const out: Props = {};
 	if (!extra) return out;
-	for (const [k, v] of Object.entries(extra)) out[k] = renderVariables(v, ctx);
+	for (const [k, v] of Object.entries(extra)) if (isSafeKey(k)) out[k] = renderVariables(v, ctx);
 	return out;
 }
 

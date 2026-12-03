@@ -98,7 +98,9 @@ export function splitArgs(text: string): string[] {
 		}
 		if (ch === '"' || ch === "'") quote = ch;
 		else if (ch === '(' || ch === '[') depth++;
-		else if (ch === ')' || ch === ']') depth--;
+		else if (ch === ')' || ch === ']') {
+			if (depth > 0) depth--;
+		}
 		else if (ch === ',' && depth === 0) {
 			out.push(text.slice(start, i).trim());
 			start = i + 1;
@@ -125,7 +127,10 @@ export function parseValue(raw: string, now: Date = new Date(), depth = 0, linkT
 	if (self && text.startsWith('this')) return thisValue(text, self);
 	const str = unquote(text);
 	if (str !== undefined) return str;
-	if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+	if (/^-?\d+(\.\d+)?$/.test(text)) {
+		const n = Number(text);
+		return Number.isFinite(n) ? n : undefined;
+	}
 	if (text === 'true' || text === 'false') return text === 'true';
 	if (text === 'null') return null;
 	if (text.startsWith('[') && text.endsWith(']')) {
@@ -136,8 +141,8 @@ export function parseValue(raw: string, now: Date = new Date(), depth = 0, linkT
 	const call = /^(link|date|today|now)\((.*)\)$/s.exec(text);
 	if (!call) return undefined;
 	const args = splitArgs(call[2] ?? '').map((a) => parseValue(a, now, depth + 1, linkText, self));
-	if (call[1] === 'today') return isoDate(now);
-	if (call[1] === 'now') return `${isoDate(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+	if (call[1] === 'today') return Number.isFinite(now.getTime()) ? isoDate(now) : undefined;
+	if (call[1] === 'now') return Number.isFinite(now.getTime()) ? `${isoDate(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined;
 	if (call[1] === 'date') return typeof args[0] === 'string' ? args[0] : undefined;
 	if (typeof args[0] !== 'string') return undefined;
 	const target = linkText(args[0].replace(/^\[\[|\]\]$/g, ''));
@@ -150,10 +155,11 @@ export interface Subject {
 }
 
 /** The left side of a rule: note.x, note["x"], file.x, formula.x, x, file, list(x). null = not supported. */
-export function parseSubject(raw: string): Subject | null {
+export function parseSubject(raw: string, depth = 0): Subject | null {
+	if (depth > 8) return null;
 	const text = raw.trim();
 	const list = /^list\((.+)\)$/s.exec(text);
-	if (list) return parseSubject(list[1] ?? '');
+	if (list) return parseSubject(list[1] ?? '', depth + 1);
 	const index = /^(note|file|formula)\[(.+)\]$/s.exec(text);
 	if (index) {
 		const name = unquote((index[2] ?? '').trim());
