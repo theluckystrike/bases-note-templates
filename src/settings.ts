@@ -33,7 +33,16 @@ export class BasesNoteTemplatesSettingTab extends PluginSettingTab {
 				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
 				render: (setting: Setting) => {
 					setting.settingEl.empty();
-					renderProValueCard(setting.settingEl, { pluginId: 'bases-note-templates', surface: 'settings', detail: PRO_UI.proSummary });
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'bases-note-templates',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Assign multiple templates per base with a quick picker',
+							'Set a dedicated template for each individual Bases view',
+							'Run Templater automatically on new notes and duplicate notes from templates',
+						],
+					});
 				},
 			},
 			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
