@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import BasesNoteTemplatesPlugin, { composeNote, readBaseData } from '../src/main';
+import { SetupModal } from '../src/modals';
 import { DEFAULT_SETTINGS, describeBase, effectiveFor, extraFromRows, normalizeSettings, renamePath, renameTouches, usesNew, type Settings } from '../src/config';
 import { newButtonProps, planNewNote, type VarContext } from '../src/template';
 import { PRO_UI, SPONSORS, bindPro, isPro, onProChange, resetPro } from '../src/pro';
@@ -165,5 +166,51 @@ describe('pro facade', () => {
 	it('uses the shared sponsor values and names every Pro feature', () => {
 		expect(SPONSORS).toMatchObject({ clientId: 'Ov23lic5UPGPZqhBlBGg', sponsorLogin: 'theluckystrike', minMonthlyUsd: 5, oneTimeUsd: 15, scope: 'read:user' });
 		for (const w of ['more than one template', 'picker', 'each view', 'Templater', 'Duplicate']) expect(PRO_UI.proSummary).toContain(w);
+	});
+});
+
+describe('setup modal accessibility and keyboard save', () => {
+	it('labels extra property inputs and saves with Mod+Enter', () => {
+		const app = App.createConfigured__({ files: { 'Tasks.base': '', 'Templates/Task.md': '# Task' } });
+		const file = app.vault.getFileByPath('Tasks.base')!;
+		const onSave = vi.fn();
+		const modal = new SetupModal(app as never, {
+			ctx: { file: file as never, view: 'All' },
+			cfg: { templates: ['Templates/Task.md'], views: {}, folder: '', pattern: '', onNew: true, extraProps: { source: 'inbox' } },
+			views: ['All'],
+			pro: true,
+			onSave,
+		});
+		const registerSpy = vi.spyOn(modal.scope, 'register');
+		modal.onOpen();
+		expect(modal.contentEl.querySelector('input[aria-label="Extra property 1 name"]')).not.toBeNull();
+		expect(modal.contentEl.querySelector('input[aria-label="Extra property 1 value"]')).not.toBeNull();
+		expect(modal.contentEl.querySelector('[aria-label="Remove extra property 1"]')).not.toBeNull();
+		const modEnter = registerSpy.mock.calls.find(([mods, key]) => Array.isArray(mods) && mods.includes('Mod') && key === 'Enter');
+		expect(modEnter).toBeDefined();
+		const handler = modEnter?.[2] as (evt: KeyboardEvent) => unknown;
+		const preventDefault = vi.fn();
+		handler({ preventDefault } as unknown as KeyboardEvent);
+		expect(preventDefault).toHaveBeenCalledTimes(1);
+		expect(onSave).toHaveBeenCalledTimes(1);
+	});
+
+	it('blocks saving when a template path is missing', () => {
+		const app = App.createConfigured__({ files: { 'Tasks.base': '' } });
+		const file = app.vault.getFileByPath('Tasks.base')!;
+		const onSave = vi.fn();
+		const modal = new SetupModal(app as never, {
+			ctx: { file: file as never, view: 'All' },
+			cfg: { templates: ['Missing.md'], views: { All: 'Missing.md' }, folder: '', pattern: '', onNew: true, extraProps: {} },
+			views: ['All', 'Done'],
+			pro: true,
+			onSave,
+		});
+		const registerSpy = vi.spyOn(modal.scope, 'register');
+		modal.onOpen();
+		const modEnter = registerSpy.mock.calls.find(([mods, key]) => Array.isArray(mods) && mods.includes('Mod') && key === 'Enter');
+		const handler = modEnter?.[2] as (evt: KeyboardEvent) => unknown;
+		handler({ preventDefault: vi.fn() } as unknown as KeyboardEvent);
+		expect(onSave).not.toHaveBeenCalled();
 	});
 });

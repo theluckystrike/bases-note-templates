@@ -94,6 +94,11 @@ export class SetupModal extends Modal {
 	onOpen(): void {
 		this.modalEl.addClass('bnt-setup');
 		this.setTitle(`Templates for ${this.opts.ctx.file.basename}`);
+		this.scope.register(['Mod'], 'Enter', (evt) => {
+			evt.preventDefault();
+			this.save();
+			return false;
+		});
 		this.render();
 	}
 
@@ -116,7 +121,13 @@ export class SetupModal extends Modal {
 			const s = this.pathSetting(el, i === 0 ? 'Template' : `Template ${i + 1}`, i === 0 ? 'Note whose properties and text start each new note. Empty = only the filter values.' : 'Pro. Offered in a list when you create a note.', t, 'note', (v) => {
 				this.cfg.templates[i] = v;
 			});
-			if (i > 0) s.addExtraButton((b) => b.setIcon('trash').setTooltip('Remove').onClick(() => this.removeTemplate(i)));
+			if (i > 0)
+				s.addExtraButton((b) => {
+					b.setIcon('trash')
+						.setTooltip('Remove')
+						.onClick(() => this.removeTemplate(i));
+					b.extraSettingsEl.setAttribute('aria-label', `Remove template ${i + 1}`);
+				});
 		});
 		new Setting(el).setDesc(pro ? 'More templates give a list to pick from.' : 'Pro: more than one template, with a list to pick from.').addButton((b) =>
 			b
@@ -160,14 +171,27 @@ export class SetupModal extends Modal {
 		this.extraRows.forEach((row, i) => {
 			const s = new Setting(el);
 			s.settingEl.addClass('bnt-extra');
-			s.addText((text) => text.setPlaceholder('Name').setValue(row.name).onChange((v) => (row.name = v)))
-				.addText((text) => text.setPlaceholder('Value').setValue(row.value).onChange((v) => (row.value = v)))
-				.addExtraButton((b) =>
-					b.setIcon('trash').setTooltip('Remove').onClick(() => {
-						this.extraRows.splice(i, 1);
-						this.render();
-					}),
-				);
+			s.addText((text) => {
+				text.setPlaceholder('Name')
+					.setValue(row.name)
+					.onChange((v) => (row.name = v));
+				text.inputEl.setAttribute('aria-label', `Extra property ${i + 1} name`);
+			})
+				.addText((text) => {
+					text.setPlaceholder('Value')
+						.setValue(row.value)
+						.onChange((v) => (row.value = v));
+					text.inputEl.setAttribute('aria-label', `Extra property ${i + 1} value`);
+				})
+				.addExtraButton((b) => {
+					b.setIcon('trash')
+						.setTooltip('Remove')
+						.onClick(() => {
+							this.extraRows.splice(i, 1);
+							this.render();
+						});
+					b.extraSettingsEl.setAttribute('aria-label', `Remove extra property ${i + 1}`);
+				});
 		});
 		new Setting(el).addButton((b) =>
 			b
@@ -202,7 +226,7 @@ export class SetupModal extends Modal {
 	}
 
 	private save(): void {
-		const missing = [...this.cfg.templates, ...Object.values(this.cfg.views)].filter((p) => p && !this.app.vault.getFileByPath(p));
+		const missing = [...new Set([...this.cfg.templates, ...Object.values(this.cfg.views)].filter((p) => p && !this.app.vault.getFileByPath(p)))];
 		if (missing.length) {
 			new Notice(`Not found: ${missing.join(', ')}`);
 			return;
