@@ -1,9 +1,9 @@
 {
 	"id": "bases-note-templates",
 	"name": "Bases Note Templates",
-	"version": "1.3.12",
+	"version": "1.3.13",
 	"changes": [
-		"The setup modal now supports Cmd+Enter or Ctrl+Enter to save immediately, adds accessible labels to extra property inputs and remove buttons, and deduplicates missing template notices."
+		"The setup modal now shows an inline live validation status for missing template paths, marks invalid fields with aria-invalid, focuses the first invalid or newly added input, and guards base and template file reads against errors."
 	],
 	"tip": "Let a filter value override the template's property so new notes match the view.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Bases Note Templates is one of over 100 small plugins that I make. Thank you for using it with Bases. Bases is still new, and your setups teach me a lot.",

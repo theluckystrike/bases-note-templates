@@ -38,6 +38,7 @@ describe('ProValueCard and Rank 11 Pro upgrades', () => {
 		const setting = new Setting(document.createElement('div'));
 		row.render(setting, {} as never);
 		expect(setting.settingEl.textContent).toContain(PRO_VALUE_HEADLINE);
+		expect(PRO_VALUE_HEADLINE).toContain('278+');
 		const primary = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
 		expect(primary?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
 		expect(primary?.getAttribute('href')).toContain('tier_id=690565');
@@ -45,8 +46,10 @@ describe('ProValueCard and Rank 11 Pro upgrades', () => {
 		const link = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta');
 		expect(link?.getAttribute('href')).toBe('https://notemods.com/pro/go?p=bases-note-templates&s=settings');
 		expect(link?.textContent).toBe(PRO_VALUE_COMPARE_CTA_TEXT);
+		expect(PRO_VALUE_COMPARE_CTA_TEXT).toContain('278+');
 		const brat = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-brat');
 		expect(brat?.textContent).toBe(PRO_BRAT_CTA_TEXT);
+		expect(PRO_BRAT_CTA_TEXT).toContain('141+');
 		expect(setting.settingEl.querySelectorAll('ul.pf-pro-value-card-features li').length).toBe(3);
 		expect(setting.settingEl.querySelector('p.pf-pro-value-card-activate')?.textContent).toBe(PRO_VALUE_ACTIVATE_NOTE);
 

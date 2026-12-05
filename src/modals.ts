@@ -81,6 +81,9 @@ export class SetupModal extends Modal {
 	private cfg: BaseConfig;
 	/** Extra properties as editable rows: a name can change, and two new rows never share a key. */
 	private extraRows: { name: string; value: string }[];
+	private statusEl: HTMLElement | null = null;
+	private templateInputs: { getValue: () => string; inputEl: HTMLInputElement }[] = [];
+	private extraNameInputs: HTMLInputElement[] = [];
 
 	constructor(
 		app: App,
@@ -102,25 +105,55 @@ export class SetupModal extends Modal {
 		this.render();
 	}
 
-	private pathSetting(el: HTMLElement, name: string, desc: string, value: string, kind: 'note' | 'folder', set: (v: string) => void): Setting {
+	private pathSetting(
+		el: HTMLElement,
+		name: string,
+		desc: string,
+		value: string,
+		kind: 'note' | 'folder',
+		set: (v: string) => void,
+		onInput?: (inputEl: HTMLInputElement) => void,
+	): Setting {
 		return new Setting(el)
 			.setName(name)
 			.setDesc(desc)
 			.addText((text) => {
 				text.setPlaceholder(kind === 'note' ? 'Templates/Task.md' : 'Projects/Tasks').setValue(value).onChange((v) => set(v.trim()));
 				new PathSuggest(this.app, text.inputEl, kind);
+				onInput?.(text.inputEl);
 			});
 	}
 
-	private render(): void {
+	private clearStatus(): void {
+		if (this.statusEl) {
+			this.statusEl.setText('');
+			this.statusEl.removeClass('is-error');
+		}
+		for (const { inputEl } of this.templateInputs) inputEl.removeAttribute('aria-invalid');
+	}
+
+	private render(focusTarget?: 'template' | 'extra'): void {
 		const el = this.contentEl;
 		el.empty();
+		this.templateInputs = [];
+		this.extraNameInputs = [];
 		const { pro } = this.opts;
 		const templates = this.cfg.templates.length ? this.cfg.templates : [''];
 		templates.forEach((t, i) => {
-			const s = this.pathSetting(el, i === 0 ? 'Template' : `Template ${i + 1}`, i === 0 ? 'Note whose properties and text start each new note. Empty = only the filter values.' : 'Pro. Offered in a list when you create a note.', t, 'note', (v) => {
-				this.cfg.templates[i] = v;
-			});
+			const s = this.pathSetting(
+				el,
+				i === 0 ? 'Template' : `Template ${i + 1}`,
+				i === 0 ? 'Note whose properties and text start each new note. Empty = only the filter values.' : 'Pro. Offered in a list when you create a note.',
+				t,
+				'note',
+				(v) => {
+					this.cfg.templates[i] = v;
+					this.clearStatus();
+				},
+				(inputEl) => {
+					this.templateInputs.push({ getValue: () => this.cfg.templates[i] ?? '', inputEl });
+				},
+			);
 			if (i > 0)
 				s.addExtraButton((b) => {
 					b.setIcon('trash')
@@ -135,7 +168,7 @@ export class SetupModal extends Modal {
 				.setDisabled(!pro || templates.length >= MAX_TEMPLATES)
 				.onClick(() => {
 					this.cfg.templates = [...templates, ''];
-					this.render();
+					this.render('template');
 				}),
 		);
 		this.renderViews(el);
@@ -151,7 +184,17 @@ export class SetupModal extends Modal {
 			.setName('Apply when you press new')
 			.setDesc('When on, a note you make with the new button of this base gets the template and the name pattern too.')
 			.addToggle((t) => t.setValue(this.cfg.onNew).onChange((v) => (this.cfg.onNew = v)));
+		this.statusEl = el.createDiv({
+			cls: 'bnt-setup-status',
+			attr: { role: 'status', 'aria-live': 'polite' },
+		});
 		this.renderButtons(el);
+		if (focusTarget === 'template') {
+			const idx = Math.max(0, templates.length - 1);
+			this.templateInputs[idx]?.inputEl.focus();
+		} else if (focusTarget === 'extra') {
+			this.extraNameInputs[this.extraNameInputs.length - 1]?.focus();
+		}
 	}
 
 	private renderViews(el: HTMLElement): void {
@@ -159,10 +202,21 @@ export class SetupModal extends Modal {
 		if (views.length < 2) return;
 		new Setting(el).setName('Templates for single views').setHeading().setDesc(pro ? 'A view template comes first in the list for that view.' : 'Pro: a template for each view.');
 		for (const view of views) {
-			this.pathSetting(el, view, '', this.cfg.views[view] ?? '', 'note', (v) => {
-				if (v) this.cfg.views[view] = v;
-				else delete this.cfg.views[view];
-			}).setDisabled(!pro);
+			this.pathSetting(
+				el,
+				view,
+				'',
+				this.cfg.views[view] ?? '',
+				'note',
+				(v) => {
+					if (v) this.cfg.views[view] = v;
+					else delete this.cfg.views[view];
+					this.clearStatus();
+				},
+				(inputEl) => {
+					this.templateInputs.push({ getValue: () => this.cfg.views[view] ?? '', inputEl });
+				},
+			).setDisabled(!pro);
 		}
 	}
 
@@ -176,6 +230,7 @@ export class SetupModal extends Modal {
 					.setValue(row.name)
 					.onChange((v) => (row.name = v));
 				text.inputEl.setAttribute('aria-label', `Extra property ${i + 1} name`);
+				this.extraNameInputs.push(text.inputEl);
 			})
 				.addText((text) => {
 					text.setPlaceholder('Value')
@@ -199,7 +254,7 @@ export class SetupModal extends Modal {
 				.setDisabled(this.extraRows.length >= MAX_TEMPLATES)
 				.onClick(() => {
 					this.extraRows.push({ name: '', value: '' });
-					this.render();
+					this.render('extra');
 				}),
 		);
 	}
@@ -228,9 +283,27 @@ export class SetupModal extends Modal {
 	private save(): void {
 		const missing = [...new Set([...this.cfg.templates, ...Object.values(this.cfg.views)].filter((p) => p && !this.app.vault.getFileByPath(p)))];
 		if (missing.length) {
-			new Notice(`Not found: ${missing.join(', ')}`);
+			const missingSet = new Set(missing);
+			let firstInvalid: HTMLInputElement | null = null;
+			for (const { getValue, inputEl } of this.templateInputs) {
+				const value = getValue().trim();
+				if (value && missingSet.has(value)) {
+					inputEl.setAttribute('aria-invalid', 'true');
+					if (!firstInvalid) firstInvalid = inputEl;
+				} else {
+					inputEl.removeAttribute('aria-invalid');
+				}
+			}
+			const message = `Not found: ${missing.join(', ')}`;
+			if (this.statusEl) {
+				this.statusEl.setText(message);
+				this.statusEl.addClass('is-error');
+			}
+			firstInvalid?.focus();
+			new Notice(message);
 			return;
 		}
+		this.clearStatus();
 		this.opts.onSave({ ...this.cfg, templates: this.cfg.templates.filter(Boolean), extraProps: extraFromRows(this.extraRows) });
 		this.close();
 	}

@@ -234,8 +234,16 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 		this.settingTab?.update();
 	}
 
+	private async safeReadBase(file: TFile): Promise<BaseData> {
+		try {
+			return readBaseData(await this.app.vault.cachedRead(file));
+		} catch {
+			return { views: [] };
+		}
+	}
+
 	private async openSetup(ctx: BaseContext): Promise<void> {
-		const data = readBaseData(await this.app.vault.cachedRead(ctx.file));
+		const data = await this.safeReadBase(ctx.file);
 		const cfg = this.settings.bases[ctx.file.path] ?? { ...DEFAULT_BASE, views: {} };
 		new SetupModal(this.app, { ctx, cfg, views: data.views.map((v) => v.name), pro: isPro(), onSave: (next) => void this.saveBase(ctx.file.path, next) }).open();
 	}
@@ -254,6 +262,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 				if (now) void this.newFromCommand(now);
 			});
 			el.addClass('bnt-new-button');
+			el.setAttribute('aria-label', 'New note from template');
 			this.buttons.set(view, el);
 		});
 		for (const [view, el] of this.buttons) {
@@ -269,8 +278,13 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 			new Notice(`Template not found: ${path}`);
 			return null;
 		}
-		const text = await this.app.vault.cachedRead(file);
-		return { path, name: file.basename, props: propsFromYaml(splitFrontmatter(text).yaml), text };
+		try {
+			const text = await this.app.vault.cachedRead(file);
+			return { path, name: file.basename, props: propsFromYaml(splitFrontmatter(text).yaml), text };
+		} catch {
+			new Notice(`Could not read template: ${path}`);
+			return null;
+		}
 	}
 
 	private async readTypes(): Promise<Record<string, string>> {
@@ -298,7 +312,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 		if (eff.templates.length > 1 && !chosen) return null;
 		const template = chosen ? await this.readTemplate(chosen) : null;
 		if (chosen && !template) return null;
-		const data = readBaseData(await this.app.vault.cachedRead(ctx.file));
+		const data = await this.safeReadBase(ctx.file);
 		const view = data.views.find((v) => v.name === ctx.view) ?? data.views[0];
 		const plan = planNewNote(
 			{ baseFilters: data.filters, viewFilters: view?.filters, order: view?.order, template: template?.text, templateName: template?.name, pattern: eff.pattern, folder: eff.folder, base: ctx.file.basename, view: view?.name ?? '', now: new Date().toISOString(), dateFormat: this.settings.dateFormat, timeFormat: this.settings.timeFormat, types: await this.readTypes(), extraProps: eff.extraProps },
@@ -456,7 +470,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 
 	/** Filter values that need `this` (project == this.file), with the host note as `this`. */
 	private async thisValues(file: TFile, ctx: BaseContext, host: TFile): Promise<Record<string, PropValue>> {
-		const data = readBaseData(await this.app.vault.cachedRead(ctx.file));
+		const data = await this.safeReadBase(ctx.file);
 		const view = data.views.find((v) => v.name === ctx.view) ?? data.views[0];
 		return thisProperties(data.filters, view?.filters, this.selfRef(host, file.path), { types: await this.readTypes(), linkText: (t) => this.linkText(t, file.path) });
 	}
@@ -468,7 +482,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 	 * default location is the one for the host note, as the app does.
 	 */
 	private async madeByNew(file: TFile, ctx: BaseContext): Promise<boolean> {
-		const data = readBaseData(await this.app.vault.cachedRead(ctx.file));
+		const data = await this.safeReadBase(ctx.file);
 		const view = data.views.find((v) => v.name === ctx.view) ?? data.views[0];
 		const templateDir = data.newItemTemplate ? this.app.vault.getFileByPath(data.newItemTemplate)?.parent?.path : undefined;
 		// The app puts the note of an embedded base in the default location for the host note.

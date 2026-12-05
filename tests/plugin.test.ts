@@ -195,7 +195,7 @@ describe('setup modal accessibility and keyboard save', () => {
 		expect(onSave).toHaveBeenCalledTimes(1);
 	});
 
-	it('blocks saving when a template path is missing', () => {
+	it('blocks saving when a template path is missing, announces status inline, and marks invalid inputs', () => {
 		const app = App.createConfigured__({ files: { 'Tasks.base': '' } });
 		const file = app.vault.getFileByPath('Tasks.base')!;
 		const onSave = vi.fn();
@@ -208,9 +208,78 @@ describe('setup modal accessibility and keyboard save', () => {
 		});
 		const registerSpy = vi.spyOn(modal.scope, 'register');
 		modal.onOpen();
+		const statusEl = modal.contentEl.querySelector('.bnt-setup-status');
+		expect(statusEl?.getAttribute('role')).toBe('status');
+		expect(statusEl?.getAttribute('aria-live')).toBe('polite');
+
 		const modEnter = registerSpy.mock.calls.find(([mods, key]) => Array.isArray(mods) && mods.includes('Mod') && key === 'Enter');
 		const handler = modEnter?.[2] as (evt: KeyboardEvent) => unknown;
 		handler({ preventDefault: vi.fn() } as unknown as KeyboardEvent);
 		expect(onSave).not.toHaveBeenCalled();
+		expect(statusEl?.textContent).toBe('Not found: Missing.md');
+		expect(statusEl?.classList.contains('is-error')).toBe(true);
+		const invalidInputs = modal.contentEl.querySelectorAll('input[aria-invalid="true"]');
+		expect(invalidInputs.length).toBe(2);
+
+		// Editing the input clears inline validation state.
+		const firstInput = invalidInputs[0] as HTMLInputElement;
+		firstInput.value = '';
+		firstInput.dispatchEvent(new Event('input'));
+		expect(statusEl?.textContent).toBe('');
+		expect(statusEl?.classList.contains('is-error')).toBe(false);
+		expect(modal.contentEl.querySelectorAll('input[aria-invalid="true"]').length).toBe(0);
+	});
+
+	it('focuses newly added template and extra property inputs when adding rows', () => {
+		const app = App.createConfigured__({ files: { 'Tasks.base': '', 'Templates/Task.md': '# Task' } });
+		const file = app.vault.getFileByPath('Tasks.base')!;
+		const modal = new SetupModal(app as never, {
+			ctx: { file: file as never, view: 'All' },
+			cfg: { templates: ['Templates/Task.md'], views: {}, folder: '', pattern: '', onNew: true, extraProps: {} },
+			views: ['All'],
+			pro: true,
+			onSave: vi.fn(),
+		});
+		document.body.appendChild(modal.contentEl);
+		try {
+			modal.onOpen();
+			const addTemplateBtn = [...modal.contentEl.querySelectorAll('button')].find((b) => b.textContent === 'Add template');
+			expect(addTemplateBtn).toBeDefined();
+			addTemplateBtn?.click();
+			const templateInputs = modal.contentEl.querySelectorAll<HTMLInputElement>('input[placeholder="Templates/Task.md"]');
+			expect(templateInputs.length).toBe(2);
+			expect(document.activeElement).toBe(templateInputs[1]);
+
+			const addPropBtn = [...modal.contentEl.querySelectorAll('button')].find((b) => b.textContent === 'Add property');
+			expect(addPropBtn).toBeDefined();
+			addPropBtn?.click();
+			const propNameInput = modal.contentEl.querySelector<HTMLInputElement>('input[aria-label="Extra property 1 name"]');
+			expect(propNameInput).not.toBeNull();
+			expect(document.activeElement).toBe(propNameInput);
+		} finally {
+			modal.contentEl.remove();
+		}
+	});
+});
+
+describe('defensive file-read guards', () => {
+	it('returns null cleanly when reading a template fails', async () => {
+		const app = App.createConfigured__({ files: { 'Tasks.base': 'views:\n  - name: All\n', 'Templates/Task.md': '# Task' } });
+		const plugin = new BasesNoteTemplatesPlugin(app as never, manifest as never);
+		plugin.settings = normalizeSettings({ bases: { 'Tasks.base': { templates: ['Templates/Task.md'] } } });
+		const baseFile = app.vault.getFileByPath('Tasks.base')!;
+		vi.spyOn(app.vault, 'cachedRead').mockRejectedValueOnce(new Error('disk read failed'));
+		const created = await plugin.newFromCommand({ file: baseFile as never, view: 'All' });
+		expect(created).toBeNull();
+	});
+
+	it('falls back cleanly when reading the base file fails in newFromCommand', async () => {
+		const app = App.createConfigured__({ files: { 'Tasks.base': 'views:\n  - name: All\n' } });
+		const plugin = new BasesNoteTemplatesPlugin(app as never, manifest as never);
+		const baseFile = app.vault.getFileByPath('Tasks.base')!;
+		vi.spyOn(app.vault, 'cachedRead').mockRejectedValueOnce(new Error('base read failed'));
+		const created = await plugin.newFromCommand({ file: baseFile as never, view: 'All' });
+		expect(created).not.toBeNull();
+		expect(created?.extension).toBe('md');
 	});
 });
