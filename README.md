@@ -210,11 +210,11 @@ MIT
 
 Questions, bugs or plugin ideas? Talk to me and other Obsidian users in [Zovo Chat](https://t.me/+k2MM-BIc7SQ5OWM0) on Telegram. It has a topic for these plugins. You can also open an issue here.
 
-## Thirty-second quickstart
+## 30-second workflow quickstart
 
-1. Open Obsidian Settings, select Community plugins, and enable Bases Note Templates.
-2. Open the Bases Note Templates settings tab to review default vault options.
-3. Run the main command from the Obsidian command palette to test it on any note.
+1. Create a template note such as `Templates/Task.md` with the YAML properties and headings you want on every new item.
+2. Open a `.base` file, run "Set up templates for this base" from the command palette, choose your template note, and add an optional folder or file name pattern like `{{date:YYYY-MM-DD}} {{project}}`.
+3. Press New inside the base (or run "New note from template in this base") to create a note prefilled with your template body, merged filter properties, and formatted file name.
 
 ## Free and Pro comparison
 
@@ -229,3 +229,7 @@ Questions, bugs or plugin ideas? Talk to me and other Obsidian users in [Zovo Ch
 - [Start monthly Pro ($9/mo, cancel anytime)](https://github.com/sponsors/theluckystrike/sponsorships?sponsor=theluckystrike&tier_id=690564&frequency=recurring)
 - [Try 60 free Obsidian browser tools](https://notemods.com/tools/)
 - [Download 35 Obsidian Starter Vaults](https://notemods.com/starter-vault/)
+
+## Need a custom Obsidian plugin for work
+
+Need a tailored template workflow, internal vault integration, or private team plugin? [NoteMods Custom](https://notemods.com/custom/) offers a $199 tweak for targeted fixes, a $999 sprint for a scoped build, and a $9,999 same-day dedicated build when your team can't wait. If you just want Pro across all 278+ existing plugins, [NoteMods Pro](https://notemods.com/pro/) is $9/mo monthly or $29 lifetime.
