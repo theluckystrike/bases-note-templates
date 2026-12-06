@@ -7,7 +7,7 @@ import { fillBlank, filtersToProperties, thisProperties, type PropValue, type Se
 import { EMBED_CLICK_MS, OneShot, embedView, findEmbedNew, parseEmbedSrc, type EmbedHit } from './embed';
 import { TemplatePickModal, SetupModal } from './modals';
 import { BasesNoteTemplatesSettingTab } from './settings';
-import { makeFileName, newButtonProps, planNewNote, renderVariables, splitFrontmatter, uniquePath, type Props, type VarContext } from './template';
+import { makeFileName, makeFolderPath, newButtonProps, planNewNote, renderVariables, splitFrontmatter, uniquePath, type Props, type VarContext } from './template';
 import { runTemplater } from './templater';
 import { setupHello } from './hello/index';
 import WHATS_NEW from './whats-new.json';
@@ -245,7 +245,15 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 	private async openSetup(ctx: BaseContext): Promise<void> {
 		const data = await this.safeReadBase(ctx.file);
 		const cfg = this.settings.bases[ctx.file.path] ?? { ...DEFAULT_BASE, views: {} };
-		new SetupModal(this.app, { ctx, cfg, views: data.views.map((v) => v.name), pro: isPro(), onSave: (next) => void this.saveBase(ctx.file.path, next) }).open();
+		new SetupModal(this.app, {
+			ctx,
+			cfg,
+			views: data.views.map((v) => v.name),
+			pro: isPro(),
+			dateFormat: this.settings.dateFormat,
+			timeFormat: this.settings.timeFormat,
+			onSave: (next) => void this.saveBase(ctx.file.path, next),
+		}).open();
 	}
 
 	/** Adds a "New note from template" button to the header of each base tab that has a setup. Public view API. */
@@ -445,6 +453,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 		const vars: VarContext = { title: file.basename, now: new Date(), dateFormat: this.settings.dateFormat, timeFormat: this.settings.timeFormat, base: ctx.file.basename, view: ctx.view, template: template?.name ?? '', props: {} };
 		const fromThis = ctx.host ? await this.thisValues(file, ctx, ctx.host) : {};
 		let name = file.basename;
+		let renderedFolder = '';
 		await this.app.vault.process(file, (text) => {
 			const { yaml, body } = splitFrontmatter(text);
 			const read = propsFromYaml(yaml);
@@ -452,6 +461,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 			const current = fillBlank(read, fromThis);
 			if (eff.pattern) name = makeFileName(eff.pattern, { ...vars, props: current });
 			const withTitle = { ...vars, title: name, props: current };
+			if (eff.folder) renderedFolder = makeFolderPath(eff.folder, withTitle);
 			if (!template && Object.keys(eff.extraProps).length === 0) return current === read ? text : composeNote(current, body);
 			const merged = newButtonProps(current, template?.props ?? {}, eff.extraProps, withTitle);
 			if (!template) return composeNote(merged, body);
@@ -459,7 +469,7 @@ export default class BasesNoteTemplatesPlugin extends Plugin {
 			return composeNote(merged, body.trim() ? `${tBody}${tBody.endsWith('\n') ? '' : '\n'}${body}` : tBody);
 		});
 		const here = file.parent && file.parent.path !== '/' ? file.parent.path : '';
-		const dir = eff.folder || here;
+		const dir = renderedFolder || here;
 		if (name !== file.basename || dir !== here) {
 			await this.ensureFolder(dir);
 			const path = uniquePath(dir, name, (p) => p !== file.path && this.app.vault.getAbstractFileByPath(p) !== null);

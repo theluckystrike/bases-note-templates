@@ -1,9 +1,10 @@
 {
 	"id": "bases-note-templates",
 	"name": "Bases Note Templates",
-	"version": "1.3.14",
+	"version": "1.4.0",
 	"changes": [
-		"The Pro value card in Settings now shows direct GitHub Sponsors options for both $29 lifetime one-time access and $9/mo monthly access with cancel anytime flexibility."
+		"Folder paths now support template variables such as {{date:YYYY/MM}}, {{base}}, {{view}}, and filter properties like {{project}}, creating nested folders automatically when you add a note.",
+		"The base setup dialog now shows a live path preview as you edit the folder, name pattern, and template fields."
 	],
 	"tip": "Let a filter value override the template's property so new notes match the view.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Bases Note Templates is one of over 100 small plugins that I make. Thank you for using it with Bases. Bases is still new, and your setups teach me a lot.",

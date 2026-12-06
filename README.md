@@ -59,7 +59,7 @@ A filter value or a template value with the same name wins over an extra propert
 
 Run "Set up templates for this base" from an open base. Choose the template, a folder and a name pattern. With no folder, notes go to the folder in the filters, such as `file.inFolder("Tasks")`, else to your default location for new notes.
 
-The name pattern can use `{{date}}`, `{{date:YYYY-MM-DD}}`, `{{time}}`, `{{base}}`, `{{view}}`, `{{template}}` and any filter property, such as `{{project}}`. A link loses its brackets, so `[[Apollo]]` gives `Apollo`. Characters that a file name cannot hold become spaces. If the name is taken, the plugin adds a number, like the app does.
+Both the folder and the name pattern can use `{{date}}`, `{{date:YYYY-MM-DD}}`, `{{date:YYYY/MM}}`, `{{time}}`, `{{base}}`, `{{view}}`, `{{template}}` and any filter property, such as `{{project}}`. A dynamic folder like `Projects/{{project}}/{{date:YYYY/MM}}` creates nested folders as needed, and the setup dialog shows a live path preview while you edit. A link loses its brackets, so `[[Apollo]]` gives `Apollo`. Characters that a file name cannot hold become spaces. If the name is taken, the plugin adds a number, like the app does.
 
 Templates can use the variables of the core Templates plugin: `{{title}}`, `{{date}}` and `{{time}}`, with or without a format. They work in the text and in string values inside YAML lists and nested mappings. For example, `aliases: ["{{title}}"]` gets the note title. A nested value such as `details: {name: "{{title}}"}` gets the title too. Template names, note names and filter property names can use Unicode text, such as `日本語` and `Café`.
 

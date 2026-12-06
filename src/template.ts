@@ -139,6 +139,37 @@ export function makeFileName(pattern: string, ctx: VarContext): string {
 	return clean || 'Untitled';
 }
 
+/**
+ * Renders template variables inside a folder path pattern, sanitizing each path segment
+ * and dropping empty or dot-only segments (preventing path traversal). Returns "" when empty.
+ */
+export function makeFolderPath(pattern: string, ctx: VarContext): string {
+	const trimmed = pattern.trim();
+	if (!trimmed) return '';
+	const raw = renderVariables(trimmed, ctx);
+	const segments = raw
+		.split('/')
+		.map((seg) =>
+			seg
+				.replace(/\{\{[^{}]*\}\}/g, '')
+				.replace(BAD_NAME, ' ')
+				.replace(/\s+/g, ' ')
+				.trim()
+				.replace(/^\.+|\.+$/g, '')
+				.slice(0, 200)
+				.trim(),
+		)
+		.filter(Boolean);
+	return segments.join('/');
+}
+
+/** Preview path ("folder/name.md" or "name.md") for the setup dialog. */
+export function previewNotePath(folderPattern: string, namePattern: string, ctx: VarContext): string {
+	const name = makeFileName(namePattern, ctx);
+	const folder = makeFolderPath(folderPattern, { ...ctx, title: name });
+	return folder ? `${folder}/${name}.md` : `${name}.md`;
+}
+
 /** First free path: "folder/name.md", then "folder/name 1.md", "name 2.md", ... (like the app). */
 export function uniquePath(folder: string, name: string, exists: (path: string) => boolean): string {
 	const dir = folder.replace(/^\/+|\/+$/g, '');
@@ -202,7 +233,8 @@ export function planNewNote(input: PlanInput, templateProps: Props = {}, linkTex
 	// Extra user properties sit under the template values and the filter values. A filter rule for a
 	// property the user set as extra keeps the filter value, because filters.properties wins on top.
 	const withExtra = mergeProperties(renderExtra(input.extraProps, withTitle), rendered);
-	return { folder: input.folder?.trim() || filters.folder, name, properties: mergeProperties(withExtra, filters.properties), body };
+	const folder = makeFolderPath(input.folder ?? '', withTitle) || filters.folder;
+	return { folder, name, properties: mergeProperties(withExtra, filters.properties), body };
 }
 
 /** Extra property values are text, with the variables rendered. */

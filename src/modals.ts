@@ -1,6 +1,7 @@
 import { AbstractInputSuggest, Modal, Notice, Setting, SuggestModal, TFile, TFolder, type App } from 'obsidian';
 import { MAX_TEMPLATES, extraFromRows, type BaseConfig } from './config';
 import type { BaseContext } from './main';
+import { previewNotePath } from './template';
 
 /** Suggests Markdown notes (templates) or folders while the user types a path. */
 class PathSuggest extends AbstractInputSuggest<string> {
@@ -73,6 +74,9 @@ export interface SetupOptions {
 	cfg: BaseConfig;
 	views: string[];
 	pro: boolean;
+	dateFormat?: string;
+	timeFormat?: string;
+	now?: Date;
 	onSave: (cfg: BaseConfig | null) => void;
 }
 
@@ -82,6 +86,7 @@ export class SetupModal extends Modal {
 	/** Extra properties as editable rows: a name can change, and two new rows never share a key. */
 	private extraRows: { name: string; value: string }[];
 	private statusEl: HTMLElement | null = null;
+	private previewEl: HTMLElement | null = null;
 	private templateInputs: { getValue: () => string; inputEl: HTMLInputElement }[] = [];
 	private extraNameInputs: HTMLInputElement[] = [];
 
@@ -132,6 +137,22 @@ export class SetupModal extends Modal {
 		for (const { inputEl } of this.templateInputs) inputEl.removeAttribute('aria-invalid');
 	}
 
+	private updatePreview(): void {
+		if (!this.previewEl) return;
+		const firstTemplate = (this.cfg.templates[0] ?? '').replace(/^.*\//, '').replace(/\.md$/, '');
+		const example = previewNotePath(this.cfg.folder, this.cfg.pattern, {
+			title: 'Untitled',
+			now: this.opts.now ?? new Date(),
+			dateFormat: this.opts.dateFormat || 'YYYY-MM-DD',
+			timeFormat: this.opts.timeFormat || 'HH:mm',
+			base: this.opts.ctx.file.basename,
+			view: this.opts.ctx.view || this.opts.views[0] || '',
+			template: firstTemplate,
+			props: {},
+		});
+		this.previewEl.setText(`Preview path: ${example}`);
+	}
+
 	private render(focusTarget?: 'template' | 'extra'): void {
 		const el = this.contentEl;
 		el.empty();
@@ -149,6 +170,7 @@ export class SetupModal extends Modal {
 				(v) => {
 					this.cfg.templates[i] = v;
 					this.clearStatus();
+					this.updatePreview();
 				},
 				(inputEl) => {
 					this.templateInputs.push({ getValue: () => this.cfg.templates[i] ?? '', inputEl });
@@ -173,13 +195,31 @@ export class SetupModal extends Modal {
 		);
 		this.renderViews(el);
 		this.renderExtraProps(el);
-		this.pathSetting(el, 'Folder', 'Where new notes go. Empty = the folder in the filters (file.inFolder), else your default location for new notes.', this.cfg.folder, 'folder', (v) => {
-			this.cfg.folder = v;
-		});
+		this.pathSetting(
+			el,
+			'Folder',
+			'Where new notes go. Supports {{date}}, {{date:YYYY/MM}}, {{base}}, {{view}} and filter properties such as {{project}}. Empty = the folder in the filters (file.inFolder), else your default location for new notes.',
+			this.cfg.folder,
+			'folder',
+			(v) => {
+				this.cfg.folder = v;
+				this.updatePreview();
+			},
+		);
 		new Setting(el)
 			.setName('Name pattern')
 			.setDesc('File name for new notes. Use {{date}}, {{date:YYYY-MM-DD}}, {{time}}, {{base}}, {{view}}, {{template}} and any filter property, for example {{project}}. Empty = Untitled.')
-			.addText((text) => text.setPlaceholder('{{date}} {{project}}').setValue(this.cfg.pattern).onChange((v) => (this.cfg.pattern = v.trim())));
+			.addText((text) =>
+				text
+					.setPlaceholder('{{date}} {{project}}')
+					.setValue(this.cfg.pattern)
+					.onChange((v) => {
+						this.cfg.pattern = v.trim();
+						this.updatePreview();
+					}),
+			);
+		this.previewEl = el.createDiv({ cls: 'bnt-setup-preview' });
+		this.updatePreview();
 		new Setting(el)
 			.setName('Apply when you press new')
 			.setDesc('When on, a note you make with the new button of this base gets the template and the name pattern too.')

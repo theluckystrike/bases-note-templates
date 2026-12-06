@@ -95,9 +95,9 @@ export function effectiveFor(settings: Settings, basePath: string, view: string,
 	return { templates, folder: cfg.folder, pattern: cfg.pattern, onNew: settings.hookNew && cfg.onNew, extraProps: cfg.extraProps, locked };
 }
 
-/** True when the New button of the base has work to do: a template, a name pattern or extra properties. */
+/** True when the New button of the base has work to do: a template, a folder, a name pattern or extra properties. */
 export function usesNew(eff: Effective): boolean {
-	return eff.onNew && (eff.templates.length > 0 || eff.pattern !== '' || Object.keys(eff.extraProps).length > 0);
+	return eff.onNew && (eff.templates.length > 0 || eff.folder !== '' || eff.pattern !== '' || Object.keys(eff.extraProps).length > 0);
 }
 
 /** Extra properties from the rows of the setup dialog: names are trimmed, empty names are skipped, the last equal name wins. */
